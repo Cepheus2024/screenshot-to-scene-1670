@@ -682,3 +682,14 @@ button.sf-node:hover { transform: translate(-50%, -50%) scale(1.04); border-colo
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* Applications section */
+.sf-applications-section { padding: 5rem 2.5rem; border-top: 1px solid var(--sf-line); }
+@media (max-width: 760px) { .sf-applications-section { padding: 3.5rem 1.15rem; } }
+.sf-app-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); margin-top: 2rem; }
+.sf-app-card { border: 1px solid var(--sf-line); border-radius: 0.9rem; padding: 0.75rem; background: color-mix(in oklab, var(--sf-teal) 3%, transparent); }
+.sf-app-card img { width: 100%; height: auto; aspect-ratio: 1586 / 992; object-fit: cover; border-radius: 0.6rem; display: block; }
+.sf-app-card h3 { margin-top: 0.85rem; font-weight: 600; font-size: 1.05rem; }
+.sf-app-card p { color: var(--sf-muted); font-size: 0.85rem; margin-top: 0.2rem; }
+.sf-app-current { display: inline-block; margin-top: 0.6rem; padding: 0.15rem 0.6rem; border-radius: 0.4rem; font-family: var(--font-mono); font-size: 0.68rem; color: var(--sf-teal); border: 1px solid color-mix(in oklab, var(--sf-teal) 40%, transparent); background: color-mix(in oklab, var(--sf-teal) 12%, transparent); }
+.sf-app-note { margin-top: 1.25rem; color: var(--sf-muted); font-size: 0.85rem; }

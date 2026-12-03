@@ -9,6 +9,10 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
+import autoImg from "@/assets/app-auto.jpg.asset.json";
+import healthImg from "@/assets/app-health.jpg.asset.json";
+import iotImg from "@/assets/app-iot.jpg.asset.json";
+import robotImg from "@/assets/app-robot.jpg.asset.json";
 import { EvidenceBadge } from "@/components/EvidenceBadge";
 import { ProductBrand } from "@/components/ProductBrand";
 import { SensorConstellation } from "@/components/SensorConstellation";
@@ -40,6 +44,13 @@ const CAPABILITIES = [
   { icon: BrainCircuit, number: "03", title: "Infer", text: "Keep model-estimated information explicitly separated from directly observed sensor evidence." },
   { icon: ChartNoAxesCombined, number: "04", title: "Quantify", text: "Inspect uncertainty and calibration only when the model and service actually report them." },
   { icon: RefreshCw, number: "05", title: "Recover", text: "Trace returned recovery events and model adaptation without implying recalibration that was not measured." },
+] as const;
+
+const APPLICATIONS = [
+  { img: autoImg.url, title: "Autonomous systems", text: "Current demonstration and evaluation domain.", current: true },
+  { img: robotImg.url, title: "Industrial robotics", text: "Potential future application.", current: false },
+  { img: healthImg.url, title: "Healthcare monitoring", text: "Potential future application.", current: false },
+  { img: iotImg.url, title: "IoT and smart infrastructure", text: "Potential future application.", current: false },
 ] as const;
 
 const INITIAL_DEMO_STATES: Record<string, SensorVisualState> = {
@@ -135,6 +146,24 @@ function Landing() {
               </article>
             ))}
           </div>
+        </section>
+
+        <section className="sf-applications-section" aria-labelledby="applications-title">
+          <div className="sf-landing-section-heading">
+            <span className="sf-eyebrow">Domain-independent framework</span>
+            <h2 id="applications-title">One framework. Multiple potential applications.</h2>
+          </div>
+          <div className="sf-app-grid">
+            {APPLICATIONS.map((app) => (
+              <article key={app.title} className="sf-app-card">
+                <img src={app.img} alt={app.title} loading="lazy" width={1586} height={992} />
+                <h3>{app.title}</h3>
+                <p>{app.text}</p>
+                {app.current ? <span className="sf-app-current">Current implementation</span> : null}
+              </article>
+            ))}
+          </div>
+          <p className="sf-app-note">These are potential extensions, not domains currently validated by INFERA.</p>
         </section>
 
         <section className="sf-evidence-principles" aria-labelledby="evidence-title">

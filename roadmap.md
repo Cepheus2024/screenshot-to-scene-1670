@@ -9,4 +9,5 @@
 - [x] Rename the full product and all page titles from SenseFusion to INFERA while retaining the official SenseFusion challenge label.
 - [x] Replace the vehicle-centred map with a configurable, stateful multimodal intelligence network.
 - [x] Verify the redesigned flows, responsive layouts, tests, and build diagnostics.
+- [x] Add Dataset & Modality Profiles page and landing "potential applications" section.
 - [ ] Connect real data: waits on the Flask service address (VITE_API_BASE_URL).
