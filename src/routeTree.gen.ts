@@ -16,6 +16,7 @@ import { Route as FailureLabRouteImport } from './routes/failure-lab'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ModelsRouteImport } from './routes/models'
 import { Route as OverviewRouteImport } from './routes/overview'
+import { Route as ProfilesRouteImport } from './routes/profiles'
 import { Route as ProvenanceRouteImport } from './routes/provenance'
 import { Route as RecoveryRouteImport } from './routes/recovery'
 
@@ -54,6 +55,11 @@ const OverviewRoute = OverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProfilesRoute = ProfilesRouteImport.update({
+  id: '/profiles',
+  path: '/profiles',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProvenanceRoute = ProvenanceRouteImport.update({
   id: '/provenance',
   path: '/provenance',
@@ -73,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/models': typeof ModelsRoute
   '/overview': typeof OverviewRoute
+  '/profiles': typeof ProfilesRoute
   '/provenance': typeof ProvenanceRoute
   '/recovery': typeof RecoveryRoute
 }
@@ -84,6 +91,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/models': typeof ModelsRoute
   '/overview': typeof OverviewRoute
+  '/profiles': typeof ProfilesRoute
   '/provenance': typeof ProvenanceRoute
   '/recovery': typeof RecoveryRoute
 }
@@ -96,6 +104,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/models': typeof ModelsRoute
   '/overview': typeof OverviewRoute
+  '/profiles': typeof ProfilesRoute
   '/provenance': typeof ProvenanceRoute
   '/recovery': typeof RecoveryRoute
 }
@@ -109,6 +118,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/models'
     | '/overview'
+    | '/profiles'
     | '/provenance'
     | '/recovery'
   fileRoutesByTo: FileRoutesByTo
@@ -120,6 +130,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/models'
     | '/overview'
+    | '/profiles'
     | '/provenance'
     | '/recovery'
   id:
@@ -131,6 +142,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/models'
     | '/overview'
+    | '/profiles'
     | '/provenance'
     | '/recovery'
   fileRoutesById: FileRoutesById
@@ -143,6 +155,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ModelsRoute: typeof ModelsRoute
   OverviewRoute: typeof OverviewRoute
+  ProfilesRoute: typeof ProfilesRoute
   ProvenanceRoute: typeof ProvenanceRoute
   RecoveryRoute: typeof RecoveryRoute
 }
@@ -198,6 +211,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/profiles': {
+      id: '/profiles'
+      path: '/profiles'
+      fullPath: '/profiles'
+      preLoaderRoute: typeof ProfilesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/provenance': {
       id: '/provenance'
       path: '/provenance'
@@ -223,6 +243,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ModelsRoute: ModelsRoute,
   OverviewRoute: OverviewRoute,
+  ProfilesRoute: ProfilesRoute,
   ProvenanceRoute: ProvenanceRoute,
   RecoveryRoute: RecoveryRoute,
 }

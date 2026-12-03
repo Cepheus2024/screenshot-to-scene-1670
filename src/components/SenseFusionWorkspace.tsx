@@ -7,6 +7,7 @@ import {
   ChartNoAxesCombined,
   ClipboardList,
   Database,
+  Layers,
   Eye,
   FileSearch,
   Gauge,
@@ -52,6 +53,7 @@ import { normalizeSensorState } from "@/lib/sensor-state";
 
 export type SenseFusionPageKey =
   | "overview"
+  | "profiles"
   | "failure-lab"
   | "provenance"
   | "recovery"
@@ -68,6 +70,12 @@ const PAGE_META: Record<
     subtitle: "Selected sample, stream reliability, and evidence-backed model output.",
     eyebrow: "Observatory / 01",
     icon: Eye,
+  },
+  profiles: {
+    title: "Dataset & Modality Profiles",
+    subtitle: "Configured datasets, their modality registry, and model compatibility as reported by the service.",
+    eyebrow: "Configuration / 01b",
+    icon: Database,
   },
   "failure-lab": {
     title: "Failure Laboratory",
@@ -109,6 +117,7 @@ const PAGE_META: Record<
 
 const NAV_ITEMS: ReadonlyArray<{ title: string; to: string; icon: LucideIcon }> = [
   { title: "Overview", to: "/overview", icon: Eye },
+  { title: "Dataset & Modality Profiles", to: "/profiles", icon: Database },
   { title: "Failure Laboratory", to: "/failure-lab", icon: SlidersHorizontal },
   { title: "Evidence & Provenance", to: "/provenance", icon: Waypoints },
   { title: "Recovery Timeline", to: "/recovery", icon: Route },
@@ -363,6 +372,8 @@ function PageBody({ page, context }: { page: SenseFusionPageKey; context: DriveS
   switch (page) {
     case "overview":
       return <OverviewPage context={context} />;
+    case "profiles":
+      return <ProfilesPage context={context} />;
     case "failure-lab":
       return <FailureLabPage context={context} />;
     case "provenance":
@@ -1064,6 +1075,123 @@ function ModelsPage({ context }: { context: DriveSampleContext }) {
           <h2 className="sf-section-title">Artifact source</h2>
         </div>
         <div className="sf-empty-panel">Model metadata is read from Flask. The browser does not connect to W&amp;B or store a W&amp;B key.</div>
+      </section>
+    </>
+  );
+}
+
+function ProfilesPage({ context }: { context: DriveSampleContext }) {
+  const datasets = useSenseFusionApi<unknown>("/api/v1/datasets");
+  const datasetRows = readArray(datasets.data, ["datasets", "items", "data"]);
+  const model = asRecord(asRecord(context.activeModel.data)["model"] ?? context.activeModel.data);
+  const supported = readArray(model, ["supported_modalities", "modalities", "input_modalities"]).map(String);
+  const required = readArray(model, ["required_modalities"]).map(String);
+  const statusRecord = asRecord(context.sampleStatus.data);
+  const statusMap = asRecord(statusRecord["sensors"] ?? statusRecord["sensor_status"] ?? statusRecord["status"]);
+  const firstDataset = asRecord(datasetRows[0]);
+  const declared = readArray(firstDataset, ["modalities", "modality_profile", "sensors"]);
+  const registry = declared.length
+    ? declared.map((entry) => {
+        const r = asRecord(entry);
+        return { id: typeof entry === "string" ? entry : readString(r, ["id", "modality", "name"]) ?? "unknown", record: r };
+      })
+    : Object.keys(statusMap).map((id) => ({ id, record: {} as Record<string, unknown> }));
+
+  return (
+    <>
+      {datasets.error ? <ResourceError resource={datasets} label="Dataset registry" /> : null}
+      <section className="sf-section">
+        <div className="sf-section-heading">
+          <h2 className="sf-section-title">Dataset registry</h2>
+          <span className="sf-section-note">GET /API/V1/DATASETS</span>
+        </div>
+        {datasets.loading ? <LoadingLine label="Loading configured datasets…" /> : datasetRows.length ? (
+          <div className="sf-table-wrap">
+            <table className="sf-table">
+              <thead><tr><th>Dataset</th><th>Domain</th><th>Version</th><th>Drives / sequences</th><th>Status</th></tr></thead>
+              <tbody>
+                {datasetRows.map((row, index) => {
+                  const r = asRecord(row);
+                  return (
+                    <tr key={index}>
+                      <td>{readString(r, ["name", "dataset", "id"]) ?? `Dataset ${index + 1}`}</td>
+                      <td>{readString(r, ["domain", "application", "context"]) ?? "Not reported"}</td>
+                      <td className="sf-mono">{readString(r, ["version"]) ?? "Not reported"}</td>
+                      <td>{readString(r, ["drive_count", "sequence_count", "drives"]) ?? (index === 0 ? String(context.driveRows.length || "Not reported") : "Not reported")}</td>
+                      <td>{readString(r, ["status", "state"]) ?? "Not reported"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState icon={Database} title={isApiConfigured ? "No datasets reported" : "Service not configured"} detail="Only datasets the service actually configures are listed. Current demonstration domain: road-scene perception." />
+        )}
+      </section>
+
+      <section className="sf-section">
+        <div className="sf-section-heading">
+          <h2 className="sf-section-title">Modality registry</h2>
+          <span className="sf-section-note">PROFILE IS SERVICE-DEFINED · READ-ONLY</span>
+        </div>
+        {registry.length ? (
+          <div className="sf-table-wrap">
+            <table className="sf-table">
+              <thead><tr><th>Modality</th><th>Sensor type</th><th>Format</th><th>Sample status</th><th>Active model support</th></tr></thead>
+              <tbody>
+                {registry.map(({ id, record }) => {
+                  const status = displayValue(statusMap[id] ?? undefined);
+                  const modelSupport = !supported.length ? "Not declared" : supported.includes(id) ? (required.includes(id) ? "Supported · required" : "Supported") : "Unsupported";
+                  return (
+                    <tr key={id}>
+                      <td className="sf-mono">{readString(record, ["display_name", "label"]) ?? (isSensorId(id) ? SENSOR_LABELS[id] : id)}</td>
+                      <td>{readString(record, ["sensor_type", "type"]) ?? "Not reported"}</td>
+                      <td>{readString(record, ["format", "data_format"]) ?? "Not reported"}</td>
+                      <td><span className="sf-state-badge" data-state={normalizeSensorState(typeof statusMap[id] === "string" ? (statusMap[id] as string) : undefined)}>{status}</span></td>
+                      <td>{modelSupport}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState icon={Layers} title="No modality profile reported" detail="Modalities appear here once the service returns a dataset profile or a sample's sensor status. Nothing is assumed." />
+        )}
+      </section>
+
+      <section className="sf-section">
+        <div className="sf-section-heading">
+          <h2 className="sf-section-title">Model compatibility</h2>
+          <span className="sf-section-note">FROM ACTIVE MODEL METADATA</span>
+        </div>
+        <div className="sf-plain-section">
+          <DataRow label="Supported modalities" value={supported.length ? supported.join(", ") : "Not declared by the model"} mono />
+          <DataRow label="Required modalities" value={required.length ? required.join(", ") : "Not declared"} mono />
+          <DataRow label="Unsupported in profile" value={supported.length && registry.length ? registry.map((m) => m.id).filter((id) => !supported.includes(id)).join(", ") || "None" : "Cannot be determined"} mono />
+          <DataRow label="Compatibility state" value={readString(model, ["compatibility", "profile_compatibility"]) ?? "Not reported"} />
+        </div>
+      </section>
+
+      <section className="sf-section">
+        <div className="sf-section-heading">
+          <h2 className="sf-section-title">Data integrity</h2>
+          <span className="sf-section-note">RETURNED FIELDS ONLY</span>
+        </div>
+        <div className="sf-plain-section">
+          {[
+            ["Missing files", ["missing_files"]],
+            ["Invalid samples", ["invalid_samples"]],
+            ["Timestamp alignment", ["timestamp_alignment", "sync_status"]],
+            ["Duplicate records", ["duplicate_records", "duplicates"]],
+            ["Annotation availability", ["annotations", "annotation_availability"]],
+            ["Eligible samples", ["eligible_samples", "sample_count"]],
+            ["Splits", ["splits", "split"]],
+          ].map(([label, keys]) => (
+            <DataRow key={label as string} label={label as string} value={readString(firstDataset, keys as string[]) ?? "Not reported"} />
+          ))}
+        </div>
       </section>
     </>
   );
