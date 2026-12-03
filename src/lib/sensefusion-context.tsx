@@ -3,8 +3,10 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 type SelectionContextValue = {
   driveId: string;
   sampleId: string;
+  runId: string;
   setDriveId: (driveId: string) => void;
   setSampleId: (sampleId: string) => void;
+  setRunId: (runId: string) => void;
   clearSample: () => void;
 };
 
@@ -14,6 +16,7 @@ const STORAGE_KEY = "sensefusion.selection.v1";
 export function SenseFusionProvider({ children }: { children: ReactNode }) {
   const [driveId, setDriveIdState] = useState("");
   const [sampleId, setSampleIdState] = useState("");
+  const [runId, setRunId] = useState("");
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -25,6 +28,7 @@ export function SenseFusionProvider({ children }: { children: ReactNode }) {
           const selection = parsed as Record<string, unknown>;
           if (typeof selection["driveId"] === "string") setDriveIdState(selection["driveId"]);
           if (typeof selection["sampleId"] === "string") setSampleIdState(selection["sampleId"]);
+          if (typeof selection["runId"] === "string") setRunId(selection["runId"]);
         }
       }
     } catch {
@@ -35,21 +39,23 @@ export function SenseFusionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ driveId, sampleId }));
-  }, [driveId, hydrated, sampleId]);
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ driveId, sampleId, runId }));
+  }, [driveId, hydrated, runId, sampleId]);
 
   const value = useMemo<SelectionContextValue>(
     () => ({
       driveId,
       sampleId,
+      runId,
       setDriveId: (nextDriveId) => {
         setDriveIdState(nextDriveId);
         setSampleIdState("");
       },
       setSampleId: setSampleIdState,
+      setRunId,
       clearSample: () => setSampleIdState(""),
     }),
-    [driveId, sampleId],
+    [driveId, runId, sampleId],
   );
 
   return <SelectionContext.Provider value={value}>{children}</SelectionContext.Provider>;
