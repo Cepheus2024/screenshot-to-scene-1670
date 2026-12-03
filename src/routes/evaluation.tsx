@@ -5,9 +5,9 @@ import { SenseFusionWorkspace } from "@/components/SenseFusionWorkspace";
 export const Route = createFileRoute("/evaluation")({
   head: () => ({
     meta: [
-      { title: "Evaluation — SenseFusion Signal Fieldbook" },
+      { title: "Evaluation — INFERA" },
       { name: "description", content: "Inspect stored metrics with their profile, split, and sample support." },
-      { property: "og:title", content: "Evaluation — SenseFusion Signal Fieldbook" },
+      { property: "og:title", content: "Evaluation — INFERA" },
       { property: "og:description", content: "Inspect stored metrics with their profile, split, and sample support." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

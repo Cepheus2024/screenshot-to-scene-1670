@@ -1,24 +1,22 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Activity,
   AlertTriangle,
   ArrowUpRight,
-  BookOpen,
   Box,
   ChartNoAxesCombined,
-  CircleHelp,
   ClipboardList,
   Database,
   Eye,
   FileSearch,
   Gauge,
   Menu,
-  Radio,
   RefreshCw,
   Route,
   ShieldAlert,
   SlidersHorizontal,
   Waypoints,
+  X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link, useLocation } from "@tanstack/react-router";
@@ -32,8 +30,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { EvidenceBadge, evidenceKind } from "@/components/EvidenceBadge";
 import { MissionTracker } from "@/components/MissionTracker";
-import { IntegrityMeter, SensorConstellation } from "@/components/SensorConstellation";
+import { ProductBrand } from "@/components/ProductBrand";
+import { IntegrityMeter, SensorConstellation, type SensorNodeSpec } from "@/components/SensorConstellation";
 import { useSenseFusionApi, type ApiResource } from "@/hooks/use-sensefusion-api";
 import { useSenseFusionSelection } from "@/lib/sensefusion-context";
 import {
@@ -48,6 +48,7 @@ import {
   type SensorId,
   SenseFusionApiError,
 } from "@/lib/sensefusion-api";
+import { normalizeSensorState } from "@/lib/sensor-state";
 
 export type SenseFusionPageKey =
   | "overview"
@@ -64,14 +65,14 @@ const PAGE_META: Record<
 > = {
   overview: {
     title: "Overview",
-    subtitle: "Scene evidence and model estimates for the selected sample.",
-    eyebrow: "Fieldbook / 01",
+    subtitle: "Selected sample, stream reliability, and evidence-backed model output.",
+    eyebrow: "Observatory / 01",
     icon: Eye,
   },
   "failure-lab": {
     title: "Failure Laboratory",
     subtitle: "Test a requested sensor-availability mask against the service response.",
-    eyebrow: "Test bench / 02",
+    eyebrow: "Adaptation bench / 02",
     icon: SlidersHorizontal,
   },
   provenance: {
@@ -185,15 +186,9 @@ export function SenseFusionWorkspace({ page }: { page: SenseFusionPageKey }) {
     <div className="sf-shell">
       <aside className="sf-sidebar" data-open={mobileNavOpen}>
         <div className="sf-sidebar-top">
-          <div className="sf-brand">
-            <div className="sf-brand-mark" aria-hidden="true">
-              <SignalMark />
-            </div>
-            <div>
-              <div className="sf-brand-name">SenseFusion</div>
-              <div className="sf-brand-subtitle">Signal fieldbook</div>
-            </div>
-          </div>
+          <Link to="/" className="sf-brand-link" aria-label="INFERA landing page">
+            <ProductBrand subtitle="Multimodal intelligence" />
+          </Link>
           <Button
             className="sf-mobile-menu"
             variant="ghost"
@@ -203,13 +198,13 @@ export function SenseFusionWorkspace({ page }: { page: SenseFusionPageKey }) {
             aria-expanded={mobileNavOpen}
             onClick={() => setMobileNavOpen((open) => !open)}
           >
-            {mobileNavOpen ? <CircleHelp aria-hidden="true" /> : <Menu aria-hidden="true" />}
+            {mobileNavOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
           </Button>
         </div>
 
         <div>
           <div className="sf-nav-label">Inspection</div>
-          <nav className="sf-side-nav" aria-label="SenseFusion pages">
+          <nav className="sf-side-nav" aria-label="INFERA console pages">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active = location.pathname === item.to;
@@ -240,9 +235,8 @@ export function SenseFusionWorkspace({ page }: { page: SenseFusionPageKey }) {
         />
 
         <div className="sf-side-foot">
-          MISSING-SENSOR INTELLIGENCE
-          <br />
-          ROAD-SCENE / MULTIMODAL
+          <span>SNH-AI-04 · SENSEFUSION</span>
+          <span>DOMAIN-INDEPENDENT / MULTIMODAL</span>
         </div>
       </aside>
 
@@ -250,7 +244,7 @@ export function SenseFusionWorkspace({ page }: { page: SenseFusionPageKey }) {
         <header className="sf-topbar">
           <div className="sf-topbar-group">
             <div className="sf-topbar-context">
-              <div className="sf-data-label">Selected drive / sample</div>
+              <div className="sf-data-label">Demonstration drive / sample</div>
               <div className="sf-topbar-value">
                 {selection.driveId || "No drive"} <span aria-hidden="true">/</span>{" "}
                 {selection.sampleId || "No sample"}
@@ -390,9 +384,23 @@ function OverviewPage({ context }: { context: DriveSampleContext }) {
   const sensorEntry = focusedSensor ? getSensorEntry(sampleStatus.data, focusedSensor) : null;
   const frameUrl = getFrameUrl(sample);
   const output = run.data ? readString(asRecord(run.data), ["prediction", "output", "result"]) : null;
+  const overviewSensors: SensorNodeSpec[] = SENSOR_IDS.map((sensor) => {
+    const status = readString(getSensorEntry(sampleStatus.data, sensor), ["status", "state", "health"]);
+    return {
+      id: sensor,
+      label: SENSOR_LABELS[sensor],
+      state: sampleStatus.loading || !sample ? "unknown" : normalizeSensorState(status),
+      statusLabel: sampleStatus.loading ? "Checking" : sample ? status ?? "Not reported" : "No sample",
+    };
+  });
 
   return (
     <>
+      <div className="sf-evidence-key" aria-label="Evidence classification key">
+        <span><EvidenceBadge kind="observed" /> Direct sensor stream</span>
+        <span><EvidenceBadge kind="inferred" /> Model-estimated output</span>
+        <span><EvidenceBadge kind="uncertain" /> Uncertainty requires a returned value</span>
+      </div>
       <section className="sf-section" aria-labelledby="sensor-rail-title">
         <div className="sf-section-heading">
           <h2 className="sf-section-title" id="sensor-rail-title">Sensor stream status</h2>
@@ -401,20 +409,12 @@ function OverviewPage({ context }: { context: DriveSampleContext }) {
           </span>
         </div>
         <SensorConstellation
-          offSensors={sample ? [] : [...SENSOR_IDS]}
+          sensors={overviewSensors}
           focused={focusedSensor}
-          onNodeClick={(sensor) => setFocusedSensor((current) => (current === sensor ? null : sensor))}
-          statusLabels={Object.fromEntries(
-            SENSOR_IDS.map((sensor) => [
-              sensor,
-              sampleStatus.loading
-                ? "checking"
-                : sample
-                  ? readString(getSensorEntry(sampleStatus.data, sensor), ["status", "state", "health"]) ?? "not reported"
-                  : "no sample",
-            ]),
-          )}
-          interactiveLabel={(sensor) => `Inspect ${SENSOR_LABELS[sensor]} status`}
+          onNodeClick={(sensor) => {
+            if (isSensorId(sensor)) setFocusedSensor(focusedSensor === sensor ? null : sensor);
+          }}
+          interactiveLabel={(sensor) => `Inspect ${sensor.toUpperCase()} status`}
         />
         <SensorRail
           data={sampleStatus.data}
@@ -457,7 +457,7 @@ function OverviewPage({ context }: { context: DriveSampleContext }) {
           <div className="sf-estimate">
             <div className="sf-estimate-state">
               <span className="sf-estimate-value">{run.loading ? "Retrieving run…" : output ?? "No returned estimate"}</span>
-              <span className="sf-observation-tag">{run.data ? "Returned" : "Unavailable"}</span>
+              <EvidenceBadge kind={run.data ? "inferred" : "unavailable"} label={run.data ? "Inferred output" : "Not returned"} />
             </div>
             <p className="sf-empty-copy">
               {run.error
@@ -479,10 +479,10 @@ function OverviewPage({ context }: { context: DriveSampleContext }) {
 }
 
 const QUICK_MASKS: ReadonlyArray<{ label: string; off: SensorId[] }> = [
-  { label: "Camera blind", off: ["rgb"] },
-  { label: "Fog bank", off: ["rgb", "lidar"] },
-  { label: "GNSS denied", off: ["gps"] },
-  { label: "Night + rain", off: ["rgb", "thermal"] },
+  { label: "RGB excluded", off: ["rgb"] },
+  { label: "RGB + LiDAR excluded", off: ["rgb", "lidar"] },
+  { label: "GPS excluded", off: ["gps"] },
+  { label: "RGB + Thermal excluded", off: ["rgb", "thermal"] },
   { label: "Restore all", off: [] },
 ];
 
@@ -505,7 +505,7 @@ function SensorRail({
         const entry = getSensorEntry(data, sensor);
         const status = readString(entry, ["status", "state", "health"]);
         const label = loading ? "Checking" : !sampleSelected ? "No sample" : status ?? "Not reported";
-        const normalized = normalizeState(status);
+        const normalized = normalizeSensorState(status);
         const isFocused = focusedSensor === sensor;
         return (
           <Button
@@ -533,7 +533,7 @@ function SceneFrame({ sample, frameUrl }: { sample: Record<string, unknown> | nu
   return (
     <div className="sf-evidence-frame">
       <div className="sf-evidence-topline">
-        <span>RGB / SENSOR EVIDENCE</span>
+        <EvidenceBadge kind="observed" label="Observed · RGB" />
         <span>{timestamp ?? "NO TIMESTAMP"}</span>
       </div>
       {frameUrl && !failed ? (
@@ -635,9 +635,18 @@ function FailureLabPage({ context }: { context: DriveSampleContext }) {
         </div>
         <div className="sf-hud-grid">
           <SensorConstellation
+            sensors={SENSOR_IDS.map((sensor) => ({
+              id: sensor,
+              label: SENSOR_LABELS[sensor],
+              state: disabledSensors.includes(sensor) ? "missing" : "healthy",
+              statusLabel: disabledSensors.includes(sensor) ? "Requested off" : "Requested on",
+            }))}
             offSensors={disabledSensors}
-            onNodeClick={(sensor) => toggleSensor(sensor, disabledSensors.includes(sensor))}
-            interactiveLabel={(sensor, off) => `${off ? "Restore" : "Knock out"} ${SENSOR_LABELS[sensor]}`}
+            onNodeClick={(sensor) => {
+              if (isSensorId(sensor)) toggleSensor(sensor, disabledSensors.includes(sensor));
+            }}
+            interactiveLabel={(sensor, off) => `${off ? "Restore" : "Exclude"} ${sensor.toUpperCase()} for the requested replay`}
+            legendNote="Requested replay availability only · not physical sensor health"
           />
           <div className="sf-hud-side">
             <IntegrityMeter armed={SENSOR_IDS.length - disabledSensors.length} total={SENSOR_IDS.length} />
@@ -771,7 +780,7 @@ function ProvenancePage({ context }: { context: DriveSampleContext }) {
                         </Button>
                       </td>
                       <td>{displayValue(record["value"] ?? record["prediction"])}</td>
-                      <td><span className="sf-observation-tag">{state}</span></td>
+                      <td><EvidenceBadge kind={evidenceKind(state)} label={state} /></td>
                       <td>{sources.length ? sources.join(", ") : "Not reported"}</td>
                       <td>{displayValue(record["uncertainty"] ?? record["calibration_status"])}</td>
                     </tr>
@@ -855,7 +864,7 @@ function RecoveryPage({ context }: { context: DriveSampleContext }) {
                   <span className="sf-event-marker" aria-hidden="true" />
                   <span className="sf-event-time sf-mono">{readString(record, ["timestamp", "time", "at"]) ?? "TIME NOT REPORTED"}</span>
                   <span className="sf-event-sensor">{sensor ?? "Sensor not reported"}</span>
-                  <span className="sf-event-state">{state ?? "State not reported"}</span>
+                  <span className="sf-event-state"><span className="sf-state-badge" data-state={normalizeSensorState(state)}>{state ?? "State not reported"}</span></span>
                   <span className="sf-event-note">{readString(record, ["detail", "reason", "message"]) ?? "No event detail returned."}</span>
                 </div>
               );
@@ -1223,13 +1232,8 @@ function ResponsePanel({ title, value }: { title: string; value: unknown }) {
   );
 }
 
-function SignalMark() {
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" aria-hidden="true">
-      <path d="M3 12h4l2.2-5 4.1 10 2.2-5H21" stroke="currentColor" strokeWidth="1.7" strokeLinecap="square" strokeLinejoin="miter" />
-      <path d="M3 4v16M21 4v16" stroke="currentColor" strokeWidth="1" opacity=".55" />
-    </svg>
-  );
+function isSensorId(value: string): value is SensorId {
+  return (SENSOR_IDS as readonly string[]).includes(value);
 }
 
 function getDriveId(record: Record<string, unknown>): string | undefined {
@@ -1270,17 +1274,6 @@ function getSensorEntry(data: unknown, sensor: SensorId): Record<string, unknown
         return id === sensor;
       }) ?? {}
   );
-}
-
-function normalizeState(status: string | undefined): string {
-  const value = (status ?? "").toLowerCase();
-  if (value.includes("healthy") || value === "ok") return "healthy";
-  if (value.includes("degrad")) return "degraded";
-  if (value.includes("stale")) return "stale";
-  if (value.includes("malform")) return "malformed";
-  if (value.includes("unsync")) return "unsynced";
-  if (value.includes("recover")) return "recovering";
-  return "missing";
 }
 
 function getSources(record: Record<string, unknown>): string[] {

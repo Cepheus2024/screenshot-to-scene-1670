@@ -1,17 +1,32 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Radar, ShieldCheck, SlidersHorizontal, Trophy, Waypoints } from "lucide-react";
-
-import { SensorConstellation } from "@/components/SensorConstellation";
-import { SENSOR_IDS, type SensorId } from "@/lib/sensefusion-api";
+import {
+  ArrowRight,
+  BrainCircuit,
+  ChartNoAxesCombined,
+  GitBranch,
+  RefreshCw,
+  ScanSearch,
+} from "lucide-react";
 import { useState } from "react";
+
+import { EvidenceBadge } from "@/components/EvidenceBadge";
+import { ProductBrand } from "@/components/ProductBrand";
+import { SensorConstellation } from "@/components/SensorConstellation";
+import { CHALLENGE_LABEL, PRODUCT_TAGLINE } from "@/lib/product";
+import { SENSOR_IDS, SENSOR_LABELS } from "@/lib/sensefusion-api";
+import {
+  SENSOR_STATE_LABELS,
+  nextDemonstrationState,
+  type SensorVisualState,
+} from "@/lib/sensor-state";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "SenseFusion — Missing-sensor scene intelligence" },
-      { name: "description", content: "Knock out sensors, replay road scenes, and trace every model estimate back to its evidence." },
-      { property: "og:title", content: "SenseFusion — Missing-sensor scene intelligence" },
-      { property: "og:description", content: "Knock out sensors, replay road scenes, and trace every model estimate back to its evidence." },
+      { title: "INFERA — Perception Beyond Sensor Failure" },
+      { name: "description", content: "Adaptive multimodal intelligence for detecting sensor failure, estimating missing information, and inspecting uncertainty." },
+      { property: "og:title", content: "INFERA — Perception Beyond Sensor Failure" },
+      { property: "og:description", content: "Intelligence beyond missing signals. Inspect observed evidence separately from AI inference." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -19,63 +34,126 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-const FEATURES = [
-  { icon: SlidersHorizontal, title: "Failure Laboratory", text: "Knock out cameras, LiDAR or GPS and replay the scene to see how the model copes." },
-  { icon: Waypoints, title: "Evidence trail", text: "Every estimate links back to the sensor streams that actually supported it." },
-  { icon: Radar, title: "Live sensor map", text: "An interactive coverage map shows which streams are armed, degraded or gone." },
-  { icon: Trophy, title: "Missions & XP", text: "Level up as you inspect drives, run failure tests and audit results." },
-];
+const CAPABILITIES = [
+  { icon: ScanSearch, number: "01", title: "Detect", text: "Inspect missing, degraded, stale, malformed, and unsynchronised streams without turning absence into a zero reading." },
+  { icon: GitBranch, number: "02", title: "Adapt", text: "Test changing modality availability and examine how the returned inference process responds to the remaining evidence." },
+  { icon: BrainCircuit, number: "03", title: "Infer", text: "Keep model-estimated information explicitly separated from directly observed sensor evidence." },
+  { icon: ChartNoAxesCombined, number: "04", title: "Quantify", text: "Inspect uncertainty and calibration only when the model and service actually report them." },
+  { icon: RefreshCw, number: "05", title: "Recover", text: "Trace returned recovery events and model adaptation without implying recalibration that was not measured." },
+] as const;
+
+const INITIAL_DEMO_STATES: Record<string, SensorVisualState> = {
+  rgb: "healthy",
+  thermal: "healthy",
+  lidar: "degraded",
+  radar: "recovering",
+  imu: "stale",
+  gps: "missing",
+};
 
 function Landing() {
-  const [off, setOff] = useState<SensorId[]>(["gps"]);
+  const [demoStates, setDemoStates] = useState(INITIAL_DEMO_STATES);
+  const [selectedSensor, setSelectedSensor] = useState<string>("lidar");
+  const selectedState = demoStates[selectedSensor] ?? "unknown";
+  const demoSensors = SENSOR_IDS.map((id) => ({
+    id,
+    label: SENSOR_LABELS[id],
+    state: demoStates[id] ?? "unknown",
+  }));
+
+  const changeSensor = (id: string) => {
+    setSelectedSensor(id);
+    setDemoStates((current) => ({
+      ...current,
+      [id]: nextDemonstrationState(current[id] ?? "unknown"),
+    }));
+  };
+
   return (
     <div className="sf-landing">
       <header className="sf-landing-nav">
-        <div className="sf-brand-name">SenseFusion</div>
-        <nav className="sf-landing-links">
-          <a href="#features">Features</a>
+        <ProductBrand subtitle={PRODUCT_TAGLINE} />
+        <nav className="sf-landing-links" aria-label="Landing navigation">
+          <a href="#capabilities">Capabilities</a>
           <Link to="/login" className="sf-btn-ghost">Sign in</Link>
         </nav>
       </header>
 
-      <section className="sf-landing-hero">
-        <div>
-          <span className="sf-pill"><ShieldCheck size={14} aria-hidden="true" /> Research-grade · no invented data</span>
-          <h1 className="sf-landing-title">What does your car see when a sensor goes dark?</h1>
-          <p className="sf-landing-copy">
-            SenseFusion is a mission control for multimodal road-scene models. Switch sensors off, replay the scene, and inspect exactly how confidence and evidence change.
-          </p>
-          <div className="sf-landing-cta">
-            <Link to="/login" className="sf-btn-primary">Launch console <ArrowRight size={16} aria-hidden="true" /></Link>
-            <a href="#features" className="sf-btn-ghost">Explore features</a>
+      <main>
+        <section className="sf-landing-hero" aria-labelledby="landing-title">
+          <div className="sf-landing-copyblock">
+            <div className="sf-challenge-tag">{CHALLENGE_LABEL}</div>
+            <h1 className="sf-landing-title" id="landing-title">
+              <span>What happens when a sensor goes silent?</span>
+              <span className="sf-landing-title-accent">Intelligence beyond missing signals.</span>
+            </h1>
+            <p className="sf-landing-copy">
+              INFERA is an adaptive multimodal intelligence platform that detects sensor failures, evaluates the reliability of available signals, estimates missing information, and quantifies uncertainty — while keeping observed evidence separate from AI inference.
+            </p>
+            <div className="sf-capability-tags" aria-label="Platform capabilities">
+              {CAPABILITIES.map((capability) => <span key={capability.title}>{capability.title}</span>)}
+            </div>
+            <div className="sf-landing-cta">
+              <Link to="/login" className="sf-btn-primary">Launch Console <ArrowRight size={16} aria-hidden="true" /></Link>
+              <a href="#capabilities" className="sf-btn-ghost">Explore Capabilities</a>
+            </div>
+            <p className="sf-landing-footnote">A configurable framework for multimodal systems — demonstrated with service-returned sensor data, never fabricated inference.</p>
           </div>
-          <div className="sf-landing-stats">
-            <div><strong>{SENSOR_IDS.length}</strong><span>sensor streams</span></div>
-            <div><strong>7</strong><span>inspection views</span></div>
-            <div><strong>0</strong><span>made-up readings</span></div>
+
+          <div className="sf-observatory-demo">
+            <div className="sf-panel-topline">
+              <span>MULTIMODAL NETWORK / INTERACTIVE</span>
+              <span className="sf-demo-tag">LOCAL DEMONSTRATION</span>
+            </div>
+            <SensorConstellation
+              sensors={demoSensors}
+              onNodeClick={changeSensor}
+              focused={selectedSensor}
+              interactiveLabel={(id) => `Change the demonstrated state of ${SENSOR_LABELS[id as (typeof SENSOR_IDS)[number]] ?? id}`}
+              legendNote="Select a node to cycle its simulated state · no live telemetry"
+            />
+            <div className="sf-demo-readout" aria-live="polite">
+              <span className="sf-data-label">Selected modality</span>
+              <strong>{SENSOR_LABELS[selectedSensor as (typeof SENSOR_IDS)[number]] ?? selectedSensor}</strong>
+              <span className="sf-state-badge" data-state={selectedState}>{SENSOR_STATE_LABELS[selectedState]}</span>
+            </div>
           </div>
-        </div>
-        <div className="sf-landing-visual">
-          <SensorConstellation
-            offSensors={off}
-            onNodeClick={(s) => setOff((c) => (c.includes(s) ? c.filter((x) => x !== s) : [...c, s]))}
-            interactiveLabel={(s, isOff) => `${isOff ? "Restore" : "Knock out"} ${s}`}
-          />
-          <p className="sf-hint" style={{ textAlign: "center" }}>Try it — tap a sensor to knock it out.</p>
-        </div>
-      </section>
+        </section>
 
-      <section id="features" className="sf-landing-features">
-        {FEATURES.map((f) => (
-          <article key={f.title} className="sf-feature">
-            <f.icon size={20} aria-hidden="true" />
-            <h2>{f.title}</h2>
-            <p>{f.text}</p>
-          </article>
-        ))}
-      </section>
+        <section id="capabilities" className="sf-capabilities-section" aria-labelledby="capabilities-title">
+          <div className="sf-landing-section-heading">
+            <span className="sf-eyebrow">One intelligence layer / changing evidence</span>
+            <h2 id="capabilities-title">Built for the moment perception changes.</h2>
+            <p>A domain-independent instrument for understanding what remains observable, what must be inferred, and how certain the model really is.</p>
+          </div>
+          <div className="sf-landing-features">
+            {CAPABILITIES.map((capability) => (
+              <article key={capability.title} className="sf-feature">
+                <div className="sf-feature-top"><capability.icon size={19} aria-hidden="true" /><span>{capability.number}</span></div>
+                <h3>{capability.title}</h3>
+                <p>{capability.text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
 
-      <footer className="sf-landing-foot">SenseFusion · Missing-sensor intelligence for road scenes</footer>
+        <section className="sf-evidence-principles" aria-labelledby="evidence-title">
+          <div className="sf-landing-section-heading">
+            <span className="sf-eyebrow">Epistemic clarity by design</span>
+            <h2 id="evidence-title">Evidence never wears an inference’s label.</h2>
+          </div>
+          <div className="sf-principle-grid">
+            <article><EvidenceBadge kind="observed" /><p>Information directly available from an actual sensor stream, with its source and sample reference intact.</p></article>
+            <article><EvidenceBadge kind="inferred" /><p>Information estimated by the model because evidence is missing or incomplete—not a sensor measurement.</p></article>
+            <article><EvidenceBadge kind="uncertain" /><p>Uncertainty remains visible and distinct; unavailable or uncalibrated scores are never presented as calibrated confidence.</p></article>
+          </div>
+        </section>
+      </main>
+
+      <footer className="sf-landing-foot">
+        <ProductBrand subtitle="Adaptive multimodal intelligence" />
+        <span>{CHALLENGE_LABEL} · {PRODUCT_TAGLINE}</span>
+      </footer>
     </div>
   );
 }

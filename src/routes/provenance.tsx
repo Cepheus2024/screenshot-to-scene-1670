@@ -5,9 +5,9 @@ import { SenseFusionWorkspace } from "@/components/SenseFusionWorkspace";
 export const Route = createFileRoute("/provenance")({
   head: () => ({
     meta: [
-      { title: "Evidence & Provenance — SenseFusion Signal Fieldbook" },
+      { title: "Evidence & Provenance — INFERA" },
       { name: "description", content: "Trace returned output fields to their recorded supporting sensor streams." },
-      { property: "og:title", content: "Evidence & Provenance — SenseFusion Signal Fieldbook" },
+      { property: "og:title", content: "Evidence & Provenance — INFERA" },
       { property: "og:description", content: "Trace returned output fields to their recorded supporting sensor streams." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

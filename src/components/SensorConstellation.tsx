@@ -1,124 +1,276 @@
-import { SENSOR_IDS, SENSOR_LABELS, type SensorId } from "@/lib/sensefusion-api";
+import type { CSSProperties } from "react";
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  CircleHelp,
+  Clock3,
+  Move3d,
+  Radio,
+  Radar,
+  RefreshCw,
+  Satellite,
+  ScanLine,
+  ShieldX,
+  Thermometer,
+  Unlink,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
-/** Coverage geometry per sensor: centre angle (deg, 0 = vehicle front/up), half width, reach (0-1). */
-const COVERAGE: Record<SensorId, { angle: number; spread: number; reach: number; ring?: boolean }> = {
-  rgb: { angle: 0, spread: 28, reach: 0.95 },
-  thermal: { angle: 0, spread: 18, reach: 0.72 },
-  lidar: { angle: 0, spread: 180, reach: 0.8, ring: true },
-  radar: { angle: 0, spread: 55, reach: 1 },
-  imu: { angle: 0, spread: 180, reach: 0.22, ring: true },
-  gps: { angle: 0, spread: 180, reach: 0.98, ring: true },
+import { SENSOR_IDS, SENSOR_LABELS } from "@/lib/sensefusion-api";
+import {
+  SENSOR_STATE_LABELS,
+  normalizeSensorState,
+  type SensorVisualState,
+} from "@/lib/sensor-state";
+
+export type SensorNodeSpec = {
+  id: string;
+  label: string;
+  color?: string;
+  state?: SensorVisualState;
+  statusLabel?: string;
 };
 
-const NODE_ANGLE: Record<SensorId, number> = {
-  rgb: -60,
-  thermal: -20,
-  radar: 20,
-  lidar: 60,
-  imu: 150,
-  gps: 210,
+const DEFAULT_SENSORS: SensorNodeSpec[] = SENSOR_IDS.map((id) => ({
+  id,
+  label: SENSOR_LABELS[id],
+}));
+
+const MODALITY_ICONS: Record<string, LucideIcon> = {
+  rgb: Camera,
+  thermal: Thermometer,
+  lidar: ScanLine,
+  radar: Radar,
+  imu: Move3d,
+  gps: Satellite,
 };
 
-const SIZE = 360;
-const C = SIZE / 2;
-const R = 150;
+const STATE_ICONS: Record<SensorVisualState, LucideIcon> = {
+  healthy: Check,
+  degraded: AlertTriangle,
+  missing: X,
+  stale: Clock3,
+  malformed: ShieldX,
+  unsynced: Unlink,
+  recovering: RefreshCw,
+  unknown: CircleHelp,
+};
+
+const FALLBACK_COLOURS = [
+  "var(--sf-teal)",
+  "var(--sf-blue)",
+  "var(--sf-brass)",
+  "var(--sf-sensor-imu)",
+] as const;
+
+const SIZE = 520;
+const CENTRE = SIZE / 2;
+const RADIUS = 183;
 
 function polar(angleDeg: number, radius: number) {
-  const a = ((angleDeg - 90) * Math.PI) / 180;
-  return { x: C + radius * Math.cos(a), y: C + radius * Math.sin(a) };
+  const angle = ((angleDeg - 90) * Math.PI) / 180;
+  return {
+    x: CENTRE + radius * Math.cos(angle),
+    y: CENTRE + radius * Math.sin(angle),
+  };
 }
 
-function wedge(angle: number, spread: number, reach: number) {
-  const r = R * reach;
-  const a = polar(angle - spread, r);
-  const b = polar(angle + spread, r);
-  const large = spread * 2 > 180 ? 1 : 0;
-  return `M ${C} ${C} L ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y} Z`;
+function modalityColour(sensor: SensorNodeSpec, index: number): string {
+  if (sensor.color) return sensor.color;
+  if ((SENSOR_IDS as readonly string[]).includes(sensor.id)) {
+    return `var(--sf-sensor-${sensor.id})`;
+  }
+  return FALLBACK_COLOURS[index % FALLBACK_COLOURS.length] ?? "var(--sf-teal)";
 }
 
-export type ConstellationNodeState = "armed" | "off" | "focus";
+function hexagon(radius: number): string {
+  return Array.from({ length: 6 }, (_, index) => {
+    const point = polar(index * 60, radius);
+    return `${index === 0 ? "M" : "L"}${point.x},${point.y}`;
+  }).join(" ") + " Z";
+}
 
 export function SensorConstellation({
-  offSensors,
+  sensors = DEFAULT_SENSORS,
+  offSensors = [],
   focused,
   onNodeClick,
   statusLabels,
   interactiveLabel,
+  interactive = true,
+  showLegend = true,
+  legendNote = "Node colour identifies modality · icon and text identify reported health",
 }: {
-  offSensors: SensorId[];
-  focused?: SensorId | null;
-  onNodeClick: (sensor: SensorId) => void;
-  statusLabels?: Partial<Record<SensorId, string>>;
-  interactiveLabel: (sensor: SensorId, off: boolean) => string;
+  sensors?: SensorNodeSpec[];
+  offSensors?: string[];
+  focused?: string | null;
+  onNodeClick?: (sensor: string) => void;
+  statusLabels?: Record<string, string>;
+  interactiveLabel?: (sensor: string, off: boolean) => string;
+  interactive?: boolean;
+  showLegend?: boolean;
+  legendNote?: string;
 }) {
-  const armed = SENSOR_IDS.length - offSensors.length;
+  const nodes = sensors.map((sensor, index) => {
+    const off = offSensors.includes(sensor.id);
+    const state = sensor.state ?? (off ? "missing" : normalizeSensorState(statusLabels?.[sensor.id]));
+    const point = polar((index * 360) / Math.max(sensors.length, 1), RADIUS);
+    return {
+      sensor,
+      index,
+      off,
+      state,
+      point,
+      label: sensor.statusLabel ?? statusLabels?.[sensor.id] ?? SENSOR_STATE_LABELS[state],
+    };
+  });
+  const legendStates = [...new Set(nodes.map((node) => node.state))];
+
   return (
-    <div className="sf-constellation">
-      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="sf-constellation-svg" role="img" aria-label={`Sensor coverage map, ${armed} of ${SENSOR_IDS.length} streams requested`}>
-        <defs>
-          <radialGradient id="sf-core" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="var(--sf-teal)" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="var(--sf-teal)" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        {[0.25, 0.5, 0.75, 1].map((f) => (
-          <circle key={f} cx={C} cy={C} r={R * f} className="sf-orbit" />
-        ))}
-        <line x1={C} y1={C - R} x2={C} y2={C + R} className="sf-orbit" />
-        <line x1={C - R} y1={C} x2={C + R} y2={C} className="sf-orbit" />
-        {SENSOR_IDS.map((sensor) => {
-          const cov = COVERAGE[sensor];
-          const off = offSensors.includes(sensor);
-          const cls = `sf-coverage${off ? " is-off" : ""}${focused === sensor ? " is-focus" : ""}`;
-          return cov.ring ? (
-            <circle key={sensor} cx={C} cy={C} r={R * cov.reach} className={`${cls} is-ring`} data-sensor={sensor} />
+    <div className="sf-network-wrap">
+      <div className="sf-constellation">
+        <svg
+          viewBox={`0 0 ${SIZE} ${SIZE}`}
+          className="sf-constellation-svg"
+          role="img"
+          aria-label={`Multimodal intelligence network with ${sensors.length} configurable sensor nodes`}
+        >
+          <defs>
+            <radialGradient id="sf-core-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="var(--sf-teal)" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="var(--sf-teal)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+
+          <g className="sf-network-grid" aria-hidden="true">
+            {[72, 128, RADIUS].map((radius) => (
+              <circle key={radius} cx={CENTRE} cy={CENTRE} r={radius} className="sf-orbit" />
+            ))}
+            <line x1={CENTRE} y1={48} x2={CENTRE} y2={472} />
+            <line x1={48} y1={CENTRE} x2={472} y2={CENTRE} />
+            {Array.from({ length: 36 }, (_, index) => {
+              const start = polar(index * 10, RADIUS + 7);
+              const end = polar(index * 10, RADIUS + (index % 3 === 0 ? 16 : 11));
+              return <line key={index} x1={start.x} y1={start.y} x2={end.x} y2={end.y} className="sf-network-tick" />;
+            })}
+          </g>
+
+          <g aria-hidden="true">
+            {nodes.map((node) => (
+              <line
+                key={node.sensor.id}
+                x1={CENTRE}
+                y1={CENTRE}
+                x2={node.point.x}
+                y2={node.point.y}
+                className="sf-signal-path"
+                data-state={node.state}
+              />
+            ))}
+          </g>
+
+          <circle cx={CENTRE} cy={CENTRE} r={104} fill="url(#sf-core-glow)" aria-hidden="true" />
+          <g className="sf-intelligence-core" aria-hidden="true">
+            <circle cx={CENTRE} cy={CENTRE} r={83} className="sf-core-arc" />
+            <path d={hexagon(61)} className="sf-core-hex" />
+            <path d={hexagon(43)} className="sf-core-hex sf-core-hex-inner" />
+            <circle cx={CENTRE} cy={CENTRE} r={7} className="sf-core-dot" />
+            <circle cx={CENTRE} cy={CENTRE - 43} r={3} className="sf-core-satellite" />
+            <circle cx={CENTRE + 37} cy={CENTRE + 21} r={3} className="sf-core-satellite" />
+            <circle cx={CENTRE - 37} cy={CENTRE + 21} r={3} className="sf-core-satellite" />
+          </g>
+          <text x={CENTRE} y={CENTRE + 24} className="sf-core-title" textAnchor="middle">ADAPTIVE</text>
+          <text x={CENTRE} y={CENTRE + 38} className="sf-core-subtitle" textAnchor="middle">INTELLIGENCE CORE</text>
+        </svg>
+
+        {nodes.map((node) => {
+          const ModalityIcon = MODALITY_ICONS[node.sensor.id] ?? Radio;
+          const StateIcon = STATE_ICONS[node.state];
+          const style = {
+            left: `${(node.point.x / SIZE) * 100}%`,
+            top: `${(node.point.y / SIZE) * 100}%`,
+            "--c": modalityColour(node.sensor, node.index),
+          } as CSSProperties;
+          const content = (
+            <>
+              <span className="sf-node-top">
+                <ModalityIcon size={14} aria-hidden="true" />
+                <span className="sf-node-label">{node.sensor.label}</span>
+              </span>
+              <span className="sf-node-state">
+                <StateIcon size={11} aria-hidden="true" />
+                {node.label}
+              </span>
+            </>
+          );
+          const className = "sf-node";
+          const key = node.sensor.id;
+          const dataProps = {
+            "data-sensor": node.sensor.id,
+            "data-state": node.state,
+            "data-off": node.off,
+            "data-focus": focused === node.sensor.id,
+          };
+
+          return interactive ? (
+            <button
+              key={key}
+              type="button"
+              className={className}
+              {...dataProps}
+              style={style}
+              aria-label={interactiveLabel?.(node.sensor.id, node.off) ?? `${node.sensor.label}: ${node.label}`}
+              onClick={() => onNodeClick?.(node.sensor.id)}
+            >
+              {content}
+            </button>
           ) : (
-            <path key={sensor} d={wedge(cov.angle, cov.spread, cov.reach)} className={cls} data-sensor={sensor} />
+            <div key={key} className={className} {...dataProps} style={style}>
+              {content}
+            </div>
           );
         })}
-        <g className="sf-sweep">
-          <path d={wedge(0, 14, 1)} />
-        </g>
-        <circle cx={C} cy={C} r={46} fill="url(#sf-core)" />
-        <rect x={C - 12} y={C - 22} width={24} height={44} rx={8} className="sf-vehicle" />
-        <rect x={C - 8} y={C - 15} width={16} height={9} rx={2} className="sf-vehicle-glass" />
-      </svg>
-      {SENSOR_IDS.map((sensor) => {
-        const off = offSensors.includes(sensor);
-        const p = polar(NODE_ANGLE[sensor], R + 4);
-        return (
-          <button
-            key={sensor}
-            type="button"
-            className="sf-node"
-            data-sensor={sensor}
-            data-off={off}
-            data-focus={focused === sensor}
-            aria-pressed={!off}
-            aria-label={interactiveLabel(sensor, off)}
-            style={{ left: `${(p.x / SIZE) * 100}%`, top: `${(p.y / SIZE) * 100}%` }}
-            onClick={() => onNodeClick(sensor)}
-          >
-            <span className="sf-node-dot" aria-hidden="true" />
-            <span className="sf-node-label">{SENSOR_LABELS[sensor]}</span>
-            {statusLabels?.[sensor] ? <span className="sf-node-status">{statusLabels[sensor]}</span> : null}
-          </button>
-        );
-      })}
+      </div>
+
+      {showLegend ? (
+        <div className="sf-network-legend">
+          <div className="sf-network-states" aria-label="States shown in the sensor network">
+            {legendStates.map((state) => {
+              const Icon = STATE_ICONS[state];
+              return (
+                <span key={state} className="sf-state-badge" data-state={state}>
+                  <Icon size={11} aria-hidden="true" />
+                  {SENSOR_STATE_LABELS[state]}
+                </span>
+              );
+            })}
+          </div>
+          <p className="sf-network-note">{legendNote}</p>
+        </div>
+      ) : null}
     </div>
   );
 }
 
 export function IntegrityMeter({ armed, total }: { armed: number; total: number }) {
   const pct = total === 0 ? 0 : armed / total;
-  const r = 42;
-  const circ = 2 * Math.PI * r;
-  const tier = pct === 1 ? "FULL FUSION" : pct >= 0.66 ? "DEGRADED" : pct >= 0.34 ? "CRITICAL" : "BLACKOUT";
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const tier = pct === 1 ? "ALL REQUESTED" : pct >= 0.66 ? "PARTIAL REQUEST" : pct >= 0.34 ? "LOW INPUT" : "NONE REQUESTED";
   return (
     <div className="sf-meter" data-tier={tier}>
       <svg viewBox="0 0 100 100" aria-hidden="true">
-        <circle cx="50" cy="50" r={r} className="sf-meter-track" />
-        <circle cx="50" cy="50" r={r} className="sf-meter-fill" strokeDasharray={circ} strokeDashoffset={circ * (1 - pct)} />
+        <circle cx="50" cy="50" r={radius} className="sf-meter-track" />
+        <circle
+          cx="50"
+          cy="50"
+          r={radius}
+          className="sf-meter-fill"
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference * (1 - pct)}
+        />
       </svg>
       <div className="sf-meter-center">
         <span className="sf-meter-value">{armed}/{total}</span>
