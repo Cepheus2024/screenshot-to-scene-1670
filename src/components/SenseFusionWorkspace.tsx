@@ -32,6 +32,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { MissionTracker } from "@/components/MissionTracker";
+import { IntegrityMeter, SensorConstellation } from "@/components/SensorConstellation";
 import { useSenseFusionApi, type ApiResource } from "@/hooks/use-sensefusion-api";
 import { useSenseFusionSelection } from "@/lib/sensefusion-context";
 import {
@@ -227,6 +229,16 @@ export function SenseFusionWorkspace({ page }: { page: SenseFusionPageKey }) {
           </nav>
         </div>
 
+        <MissionTracker
+          missions={[
+            { id: "svc", label: "Connect the service", done: Boolean(health.data && !health.error), xp: 50 },
+            { id: "drive", label: "Pick a drive", done: Boolean(selection.driveId), xp: 50 },
+            { id: "sample", label: "Lock a sample", done: Boolean(selection.sampleId), xp: 100 },
+            { id: "run", label: "Run a failure test", done: Boolean(selection.runId), xp: 150 },
+            { id: "trace", label: "Open the evidence trail", done: Boolean(selection.runId) && location.pathname === "/provenance", xp: 150 },
+          ]}
+        />
+
         <div className="sf-side-foot">
           MISSING-SENSOR INTELLIGENCE
           <br />
@@ -388,6 +400,22 @@ function OverviewPage({ context }: { context: DriveSampleContext }) {
             {sampleStatus.loading ? "CHECKING STREAMS" : sample ? "SAMPLE STATUS" : "NO SAMPLE"}
           </span>
         </div>
+        <SensorConstellation
+          offSensors={sample ? [] : [...SENSOR_IDS]}
+          focused={focusedSensor}
+          onNodeClick={(sensor) => setFocusedSensor((current) => (current === sensor ? null : sensor))}
+          statusLabels={Object.fromEntries(
+            SENSOR_IDS.map((sensor) => [
+              sensor,
+              sampleStatus.loading
+                ? "checking"
+                : sample
+                  ? readString(getSensorEntry(sampleStatus.data, sensor), ["status", "state", "health"]) ?? "not reported"
+                  : "no sample",
+            ]),
+          )}
+          interactiveLabel={(sensor) => `Inspect ${SENSOR_LABELS[sensor]} status`}
+        />
         <SensorRail
           data={sampleStatus.data}
           sampleSelected={Boolean(sample)}
@@ -449,6 +477,14 @@ function OverviewPage({ context }: { context: DriveSampleContext }) {
     </>
   );
 }
+
+const QUICK_MASKS: ReadonlyArray<{ label: string; off: SensorId[] }> = [
+  { label: "Camera blind", off: ["rgb"] },
+  { label: "Fog bank", off: ["rgb", "lidar"] },
+  { label: "GNSS denied", off: ["gps"] },
+  { label: "Night + rain", off: ["rgb", "thermal"] },
+  { label: "Restore all", off: [] },
+];
 
 function SensorRail({
   data,
@@ -528,6 +564,7 @@ function SceneFrame({ sample, frameUrl }: { sample: Record<string, unknown> | nu
 
 function FailureLabPage({ context }: { context: DriveSampleContext }) {
   const { sample, sampleStatus } = context;
+  const { setRunId } = useSenseFusionSelection();
   const [disabledSensors, setDisabledSensors] = useState<SensorId[]>([]);
   const [baseline, setBaseline] = useState<unknown>(null);
   const [modified, setModified] = useState<unknown>(null);
@@ -538,6 +575,13 @@ function FailureLabPage({ context }: { context: DriveSampleContext }) {
     setDisabledSensors((current) =>
       available ? current.filter((value) => value !== sensor) : [...current, sensor],
     );
+    setBaseline(null);
+    setModified(null);
+    setRequestError(null);
+  };
+
+  const applyMask = (off: SensorId[]) => {
+    setDisabledSensors(off);
     setBaseline(null);
     setModified(null);
     setRequestError(null);
@@ -570,12 +614,7 @@ function FailureLabPage({ context }: { context: DriveSampleContext }) {
       });
       setModified(modifiedResponse);
       const returnedRunId = findRunId(modifiedResponse);
-      if (returnedRunId) context.run.retry();
-      if (returnedRunId) {
-        const currentSelection = context;
-        void currentSelection;
-        window.localStorage.setItem("sensefusion.lastRunId", returnedRunId);
-      }
+      if (returnedRunId) setRunId(returnedRunId);
     } catch (error) {
       setRequestError(
         error instanceof SenseFusionApiError
@@ -593,6 +632,27 @@ function FailureLabPage({ context }: { context: DriveSampleContext }) {
         <div className="sf-section-heading">
           <h2 className="sf-section-title">Sensor rack</h2>
           <span className="sf-section-note">INTENTIONAL FAILURE INJECTION / REPLAY</span>
+        </div>
+        <div className="sf-hud-grid">
+          <SensorConstellation
+            offSensors={disabledSensors}
+            onNodeClick={(sensor) => toggleSensor(sensor, disabledSensors.includes(sensor))}
+            interactiveLabel={(sensor, off) => `${off ? "Restore" : "Knock out"} ${SENSOR_LABELS[sensor]}`}
+          />
+          <div className="sf-hud-side">
+            <IntegrityMeter armed={SENSOR_IDS.length - disabledSensors.length} total={SENSOR_IDS.length} />
+            <p className="sf-hint">Tap a sensor on the map to knock it out of the requested replay. The meter shows your request, not a model result.</p>
+            <div>
+              <div className="sf-data-label mb-1.5">Quick masks</div>
+              <div className="sf-chip-row">
+                {QUICK_MASKS.map((preset) => (
+                  <button key={preset.label} type="button" className="sf-chip" onClick={() => applyMask(preset.off)}>
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
         <div className="sf-sensor-rack">
           {SENSOR_IDS.map((sensor) => {

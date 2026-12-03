@@ -33,3 +33,4 @@ use the editor.
 - Use TanStack file routes and the existing TypeScript/Tailwind stack rather than the uploaded brief's alternate router and styling stack, because the host platform fixes this framework.
 - Keep shared page framing in reusable React components and selected drive/sample state in app-level context so navigation preserves inspection context.
 - Centralize browser requests to the external Flask API in a public, secret-free client and render only values returned by that service to preserve evidence integrity.
+- Interactive sensor visuals (SensorConstellation, IntegrityMeter) and missions draw only from user input or API responses, never invented readings, to keep evidence integrity.
