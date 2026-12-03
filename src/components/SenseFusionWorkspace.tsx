@@ -122,6 +122,7 @@ type DriveSampleContext = {
   health: ApiResource<unknown>;
   sample: Record<string, unknown> | null;
   run: ApiResource<unknown>;
+  runId: string;
 };
 
 export function SenseFusionWorkspace({ page }: { page: SenseFusionPageKey }) {
@@ -163,6 +164,7 @@ export function SenseFusionWorkspace({ page }: { page: SenseFusionPageKey }) {
     health,
     sample,
     run,
+    runId: selection.runId,
   };
 
   const pageInfo = PAGE_META[page];

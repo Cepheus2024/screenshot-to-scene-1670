@@ -10,11 +10,37 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DiagnosticsRouteImport } from './routes/diagnostics'
+import { Route as EvaluationRouteImport } from './routes/evaluation'
+import { Route as FailureLabRouteImport } from './routes/failure-lab'
+import { Route as ModelsRouteImport } from './routes/models'
 import { Route as OverviewRouteImport } from './routes/overview'
+import { Route as ProvenanceRouteImport } from './routes/provenance'
+import { Route as RecoveryRouteImport } from './routes/recovery'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DiagnosticsRoute = DiagnosticsRouteImport.update({
+  id: '/diagnostics',
+  path: '/diagnostics',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EvaluationRoute = EvaluationRouteImport.update({
+  id: '/evaluation',
+  path: '/evaluation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FailureLabRoute = FailureLabRouteImport.update({
+  id: '/failure-lab',
+  path: '/failure-lab',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ModelsRoute = ModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OverviewRoute = OverviewRouteImport.update({
@@ -22,31 +48,90 @@ const OverviewRoute = OverviewRouteImport.update({
   path: '/overview',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProvenanceRoute = ProvenanceRouteImport.update({
+  id: '/provenance',
+  path: '/provenance',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RecoveryRoute = RecoveryRouteImport.update({
+  id: '/recovery',
+  path: '/recovery',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/diagnostics': typeof DiagnosticsRoute
+  '/evaluation': typeof EvaluationRoute
+  '/failure-lab': typeof FailureLabRoute
+  '/models': typeof ModelsRoute
   '/overview': typeof OverviewRoute
+  '/provenance': typeof ProvenanceRoute
+  '/recovery': typeof RecoveryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/diagnostics': typeof DiagnosticsRoute
+  '/evaluation': typeof EvaluationRoute
+  '/failure-lab': typeof FailureLabRoute
+  '/models': typeof ModelsRoute
   '/overview': typeof OverviewRoute
+  '/provenance': typeof ProvenanceRoute
+  '/recovery': typeof RecoveryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/diagnostics': typeof DiagnosticsRoute
+  '/evaluation': typeof EvaluationRoute
+  '/failure-lab': typeof FailureLabRoute
+  '/models': typeof ModelsRoute
   '/overview': typeof OverviewRoute
+  '/provenance': typeof ProvenanceRoute
+  '/recovery': typeof RecoveryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/overview'
+  fullPaths:
+    | '/'
+    | '/diagnostics'
+    | '/evaluation'
+    | '/failure-lab'
+    | '/models'
+    | '/overview'
+    | '/provenance'
+    | '/recovery'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/overview'
-  id: '__root__' | '/' | '/overview'
+  to:
+    | '/'
+    | '/diagnostics'
+    | '/evaluation'
+    | '/failure-lab'
+    | '/models'
+    | '/overview'
+    | '/provenance'
+    | '/recovery'
+  id:
+    | '__root__'
+    | '/'
+    | '/diagnostics'
+    | '/evaluation'
+    | '/failure-lab'
+    | '/models'
+    | '/overview'
+    | '/provenance'
+    | '/recovery'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DiagnosticsRoute: typeof DiagnosticsRoute
+  EvaluationRoute: typeof EvaluationRoute
+  FailureLabRoute: typeof FailureLabRoute
+  ModelsRoute: typeof ModelsRoute
   OverviewRoute: typeof OverviewRoute
+  ProvenanceRoute: typeof ProvenanceRoute
+  RecoveryRoute: typeof RecoveryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +143,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/diagnostics': {
+      id: '/diagnostics'
+      path: '/diagnostics'
+      fullPath: '/diagnostics'
+      preLoaderRoute: typeof DiagnosticsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/evaluation': {
+      id: '/evaluation'
+      path: '/evaluation'
+      fullPath: '/evaluation'
+      preLoaderRoute: typeof EvaluationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/failure-lab': {
+      id: '/failure-lab'
+      path: '/failure-lab'
+      fullPath: '/failure-lab'
+      preLoaderRoute: typeof FailureLabRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/models': {
+      id: '/models'
+      path: '/models'
+      fullPath: '/models'
+      preLoaderRoute: typeof ModelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/overview': {
       id: '/overview'
       path: '/overview'
@@ -65,12 +178,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OverviewRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/provenance': {
+      id: '/provenance'
+      path: '/provenance'
+      fullPath: '/provenance'
+      preLoaderRoute: typeof ProvenanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/recovery': {
+      id: '/recovery'
+      path: '/recovery'
+      fullPath: '/recovery'
+      preLoaderRoute: typeof RecoveryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DiagnosticsRoute: DiagnosticsRoute,
+  EvaluationRoute: EvaluationRoute,
+  FailureLabRoute: FailureLabRoute,
+  ModelsRoute: ModelsRoute,
   OverviewRoute: OverviewRoute,
+  ProvenanceRoute: ProvenanceRoute,
+  RecoveryRoute: RecoveryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
