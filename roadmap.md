@@ -5,4 +5,7 @@
 - [x] Implement Overview, Failure Lab, Provenance, Recovery, Evaluation, Models, and Diagnostics.
 - [x] Use `{ requested_availability_mask: { rgb, thermal, lidar, radar, imu, gps } }` for inference; display only returned results.
 - [x] Verify routes, tests, responsive preview, and current build/runtime diagnostics.
+- [ ] Apply the uploaded INFERA scientific mission-control redesign across landing, login, and all seven console routes.
+- [ ] Replace the vehicle-centred map with a configurable, stateful multimodal intelligence network.
+- [ ] Verify the redesigned flows, responsive layouts, tests, and build diagnostics.
 - [ ] Connect real data: waits on the Flask service address (VITE_API_BASE_URL).
